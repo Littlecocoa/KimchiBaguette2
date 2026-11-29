@@ -11,8 +11,11 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.GraphicsConfiguration;
+import java.awt.Image;
 import java.awt.image.BufferStrategy;
 import java.awt.image.BufferedImage;
+import java.awt.image.VolatileImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -130,8 +133,16 @@ public final class DrawManager {
     private static Graphics backBufferGraphics;
     /** Buffer image. */
     private static BufferedImage backBuffer;
-    /** Whole-number enlargement of the back buffer, when filling the screen. */
-    private static BufferedImage prescaleBuffer;
+    /**
+     * Whole-number enlargement of the back buffer, when filling the screen.
+     *
+     * Volatile, which means the graphics card holds it: the blit that brings
+     * it back down to the size that fits is then the card's work rather than
+     * the processor's. As an ordinary image that one scale cost 35 ms a frame
+     * on a 1512x982 screen, which is 27 frames a second for a game that moves
+     * by a fixed step per frame — the whole game ran at half speed.
+     */
+    private static VolatileImage prescaleBuffer;
     /**
      * How much of what would fit a whole-number scale has to cover before the
      * screen is filled instead. At 0.9 a display with room to spare stays
@@ -1783,7 +1794,7 @@ public final class DrawManager {
         // whenever it covers enough of the screen. When it does not — a 520
         // tall game on a 982 tall screen can only double to 1040, so it stays
         // at 1 and fills half the height — the screen is filled instead.
-        BufferedImage source = backBuffer;
+        Image source = backBuffer;
         boolean filling = fillsBetter(areaWidth, areaHeight, logicalWidth,
                 logicalHeight, scale);
         if (filling) {
@@ -1798,7 +1809,7 @@ public final class DrawManager {
             // source pixel over one screen pixel here and two there; coming
             // down from a whole multiple keeps the grid close to even, which
             // is what emulator front ends do for the same reason.
-            source = prescaled(logicalWidth, logicalHeight,
+            source = prescaled(target, logicalWidth, logicalHeight,
                     (int) Math.ceil(fit));
         }
 
@@ -1847,23 +1858,41 @@ public final class DrawManager {
      *                     Whole number to enlarge by.
      * @return The enlarged image.
      */
-    private BufferedImage prescaled(final int logicalWidth,
+    private Image prescaled(final Canvas target, final int logicalWidth,
             final int logicalHeight, final int factor) {
         int width = logicalWidth * factor;
         int height = logicalHeight * factor;
-        if (prescaleBuffer == null || prescaleBuffer.getWidth() != width
-                || prescaleBuffer.getHeight() != height)
-            prescaleBuffer = new BufferedImage(width, height,
-                    BufferedImage.TYPE_INT_RGB);
+        GraphicsConfiguration configuration = target.getGraphicsConfiguration();
+        if (configuration == null)
+            return backBuffer;
 
-        Graphics2D graphics = prescaleBuffer.createGraphics();
-        try {
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            graphics.drawImage(backBuffer, 0, 0, width, height, null);
-        } finally {
-            graphics.dispose();
-        }
+        // A volatile image can be taken away at any moment — a screen lock, a
+        // display change — so it is checked before use and drawn again after,
+        // which is the dance the class asks for.
+        do {
+            if (prescaleBuffer == null
+                    || prescaleBuffer.getWidth() != width
+                    || prescaleBuffer.getHeight() != height
+                    || prescaleBuffer.validate(configuration)
+                            == VolatileImage.IMAGE_INCOMPATIBLE) {
+                if (prescaleBuffer != null)
+                    prescaleBuffer.flush();
+                prescaleBuffer = configuration.createCompatibleVolatileImage(
+                        width, height);
+                if (prescaleBuffer == null)
+                    return backBuffer;
+            }
+
+            Graphics2D graphics = prescaleBuffer.createGraphics();
+            try {
+                graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                        RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+                graphics.drawImage(backBuffer, 0, 0, width, height, null);
+            } finally {
+                graphics.dispose();
+            }
+        } while (prescaleBuffer.contentsLost());
+
         return prescaleBuffer;
     }
 
