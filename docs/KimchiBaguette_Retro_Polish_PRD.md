@@ -203,10 +203,10 @@ getOffsetX():    round(MAX_OFFSET * trauma * trauma * directionX * intensity)
 | --- | ---: | --- | --- |
 | 플레이어 피격 | 0.80 | 4px, 87% | `GameScreen:1262`, `InfiniteGameScreen:391`/`:418` (`spawnPlayerExplosion` 옆) |
 | 보스 격파 | 1.00 | 6px, 92% | `GameScreen.handleBossEvent()` → `case DEFEATED:` (`:1478`) |
-| 보스 등장 | 0.70 | 3px, 83% | `GameScreen.handleBossEvent()` → `case SPAWNED:` (`:1465`) |
-| 보스 페이즈 전환 | 0.60 | 2px, 77% | `GameScreen.handleBossEvent()` → `case PHASE_CHANGED:` (`:1468`) |
-| 수류탄/섬멸 아이템 폭발 | 0.52 | 2px, 69% | `Grenade` / `AnnihilatorItem` 폭발 처리부 (`GameScreen` 내 수류탄 처리 구간) |
-| 일반 적 폭발 | 0.40 | 1px, 48% | `GameScreen:1084`/`:1122`/`:1848`/`:1866`, `InfiniteGameScreen:366`/`:411` |
+| 보스 등장 | 0.75 | 3px, 85% | `GameScreen.handleBossEvent()` → `case SPAWNED:` (`:1465`) |
+| 보스 페이즈 전환 | 0.65 | 3px, 80% | `GameScreen.handleBossEvent()` → `case PHASE_CHANGED:` (`:1468`) |
+| 수류탄/섬멸 아이템 폭발 | 0.58 | 2px, 75% | `Grenade` / `AnnihilatorItem` 폭발 처리부 (`GameScreen` 내 수류탄 처리 구간) |
+| 일반 적 폭발 | 0.45 | 1px, 59% | `GameScreen:1084`/`:1122`/`:1848`/`:1866`, `InfiniteGameScreen:366`/`:411` |
 
 > **이 값들은 한 번 올렸음.** 처음에 쓴 0.15~0.60은 §5.1의 제곱 곡선과 맞지 않았음.
 > `6 × 0.15² = 0.135`라 **일반 적 폭발이 단 1픽셀도 움직이지 않았고**, 아래 수용

@@ -444,7 +444,7 @@ public class InfiniteGameScreen extends Screen {
 				this.particleSystem.spawnPlayerExplosion(
 						this.ship.getPositionX() + this.ship.getWidth() / 2,
 						this.ship.getPositionY() + this.ship.getHeight() / 2);
-				ScreenShake.add(0.80);
+				ScreenShake.raiseTo(0.80);
 				this.lives--;
 				if (this.lives == 1) {
 					AudioManager.playBGM("audio/bgm/music_game_urgent.wav");

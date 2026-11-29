@@ -194,6 +194,17 @@ class ScreenShakeLifecycleTest {
     }
 
     @Test
+    void infiniteEnemyBulletStillAddsPlayerDamageTrauma() throws Exception {
+        InfiniteGameScreen screen = infiniteScreen();
+        addEnemyBulletAtShip(screen, "enemyBullets");
+        ScreenShake.add(0.50);
+
+        invoke(screen, "manageCollisions");
+
+        assertEquals(1.00, ScreenShake.getTrauma(), 1e-9);
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void infiniteEnemyDefeatUsesTheAgreedTrauma() throws Exception {
         InfiniteGameScreen screen = infiniteScreen();
@@ -210,6 +221,28 @@ class ScreenShakeLifecycleTest {
         invoke(screen, "manageCollisions");
 
         assertEquals(0.45, ScreenShake.getTrauma(), 1e-9);
+    }
+
+    @Test
+    void infiniteDirectCollisionUsesPlayerDamageTrauma() throws Exception {
+        InfiniteGameScreen screen = infiniteScreen();
+        addEnemyAtShip(screen);
+        ScreenShake.reset();
+
+        invoke(screen, "manageCollisions");
+
+        assertEquals(0.80, ScreenShake.getTrauma(), 1e-9);
+    }
+
+    @Test
+    void infiniteDirectCollisionDoesNotLowerStrongerTrauma() throws Exception {
+        InfiniteGameScreen screen = infiniteScreen();
+        addEnemyAtShip(screen);
+        ScreenShake.add(0.90);
+
+        invoke(screen, "manageCollisions");
+
+        assertEquals(0.90, ScreenShake.getTrauma(), 1e-9);
     }
 
     @Test
@@ -341,6 +374,16 @@ class ScreenShakeLifecycleTest {
         bullets.add(BulletPool.getBullet(
                 ship.getPositionX() + ship.getWidth() / 2,
                 ship.getPositionY(), 0, Bullet.Owner.ENEMY));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void addEnemyAtShip(final InfiniteGameScreen screen)
+            throws Exception {
+        Ship ship = (Ship) field(screen, "ship");
+        List<ZigzagEnemyShip> enemies =
+                (List<ZigzagEnemyShip>) field(screen, "enemies");
+        enemies.add(new ZigzagEnemyShip(ship.getPositionX(),
+                ship.getPositionY(), SpriteType.EnemyShipA1, 1));
     }
 
     private Object field(final Screen screen, final String name)

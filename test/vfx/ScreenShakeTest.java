@@ -10,9 +10,13 @@ class ScreenShakeTest {
 
     /** Enough frames to hit both signs and the extremes of the random range. */
     private static final int SAMPLES = 2000;
+    private double previousDirectionX;
+    private double previousDirectionY;
 
     @BeforeEach
-    void startStill() {
+    void startStill() throws Exception {
+        previousDirectionX = getDirection("directionX");
+        previousDirectionY = getDirection("directionY");
         ScreenShake.reset();
         ScreenShake.setIntensity(1.0);
     }
@@ -22,9 +26,11 @@ class ScreenShakeTest {
      * leave it still and at full intensity for whatever runs next.
      */
     @AfterEach
-    void leaveStill() {
+    void leaveStill() throws Exception {
         ScreenShake.reset();
         ScreenShake.setIntensity(1.0);
+        setDirection("directionX", previousDirectionX);
+        setDirection("directionY", previousDirectionY);
     }
 
     /** Starts a fresh frame with exactly the given trauma. */
@@ -176,15 +182,29 @@ class ScreenShakeTest {
             throws Exception {
         frameAt(1.0);
         setDirection("directionX", 1.0);
+        setDirection("directionY", 1.0);
 
         ScreenShake.setIntensity(1.0);
         assertEquals(6, ScreenShake.getOffsetX());
+        assertEquals(6, ScreenShake.getOffsetY());
 
         ScreenShake.setIntensity(0.5);
         assertEquals(3, ScreenShake.getOffsetX());
+        assertEquals(3, ScreenShake.getOffsetY());
 
         ScreenShake.setIntensity(0.0);
         assertEquals(0, ScreenShake.getOffsetX());
+        assertEquals(0, ScreenShake.getOffsetY());
+    }
+
+    @Test
+    void lowIntensityBoundsBothRandomAxes() {
+        ScreenShake.setIntensity(0.5);
+        for (int i = 0; i < SAMPLES; i++) {
+            frameAt(1.0);
+            assertTrue(Math.abs(ScreenShake.getOffsetX()) <= 3);
+            assertTrue(Math.abs(ScreenShake.getOffsetY()) <= 3);
+        }
     }
 
     @Test
@@ -221,5 +241,11 @@ class ScreenShakeTest {
         Field field = ScreenShake.class.getDeclaredField(fieldName);
         field.setAccessible(true);
         field.setDouble(null, value);
+    }
+
+    private static double getDirection(final String fieldName) throws Exception {
+        Field field = ScreenShake.class.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return field.getDouble(null);
     }
 }

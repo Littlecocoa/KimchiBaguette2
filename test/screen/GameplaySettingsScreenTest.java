@@ -87,14 +87,18 @@ class GameplaySettingsScreenTest {
     }
 
     @Test
-    void horizontalKeysDoNotChangeValuesWhenConfirmIsSelected() {
+    void horizontalKeysOnConfirmKeepValuesAndStartFeedbackCooldown() {
         tap(KeyEvent.VK_W);
         assertEquals(2, selectedOption());
 
-        tap(KeyEvent.VK_LEFT);
+        key(KeyEvent.VK_LEFT, true);
+        screen.update();
+        key(KeyEvent.VK_LEFT, false);
         assertEquals(GameplayConfig.NORMAL, selectedDifficulty());
         assertEquals(2, selectedScreenShake());
+        assertFalse(selectionCooldown().checkFinished());
 
+        finishSelectionCooldown();
         tap(KeyEvent.VK_D);
         assertEquals(GameplayConfig.NORMAL, selectedDifficulty());
         assertEquals(2, selectedScreenShake());
@@ -102,13 +106,62 @@ class GameplaySettingsScreenTest {
     }
 
     @Test
-    void mouseAndKeyboardShareOneNavigationSelection() {
+    void confirmHoverDoesNotStealKeyboardSelection() {
+        tap(KeyEvent.VK_DOWN);
+        assertEquals(1, selectedOption());
+
         Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
         moveMouse(confirm);
-        assertEquals(2, selectedOption());
-
-        tap(KeyEvent.VK_UP);
         assertEquals(1, selectedOption());
+        assertEquals(6, lastHoveredOption());
+
+        exitMouse();
+        screen.update();
+        assertEquals(1, selectedOption());
+        assertEquals(-1, lastHoveredOption());
+
+        tap(KeyEvent.VK_LEFT);
+        assertEquals(1, selectedOption());
+        assertEquals(1, selectedScreenShake());
+    }
+
+    @Test
+    void stationaryMouseOverConfirmDoesNotChangeInitialSelection() {
+        Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
+        setMouse(confirm);
+
+        openScreen();
+
+        assertEquals(0, selectedOption());
+        assertEquals(-1, lastHoveredOption());
+    }
+
+    @Test
+    void heldMouseFromPreviousScreenDoesNotConfirmSettings() {
+        Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
+        setMouse(confirm);
+        pressMouse(confirm);
+
+        openScreen();
+
+        assertTrue(screen.isRunning);
+        assertEquals(0, selectedOption());
+        assertEquals(-1, lastHoveredOption());
+
+        releaseMouse(confirm);
+        screen.update();
+    }
+
+    @Test
+    void keyboardInputClearsMouseHoverSelection() {
+        Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
+        moveMouse(confirm);
+        assertEquals(6, lastHoveredOption());
+
+        tap(KeyEvent.VK_DOWN);
+
+        assertEquals(1, selectedOption());
+        assertEquals(-1, lastHoveredOption());
     }
 
     @Test
@@ -231,14 +284,21 @@ class GameplaySettingsScreenTest {
 
     private void finishSelectionCooldown() {
         try {
-            var field = GameplaySettingsScreen.class
-                    .getDeclaredField("selectionCooldown");
-            field.setAccessible(true);
-            var cooldown = (engine.Cooldown) field.get(screen);
-            cooldown.setDuration(0);
+            var cooldown = selectionCooldown();
             var time = engine.Cooldown.class.getDeclaredField("time");
             time.setAccessible(true);
             time.setLong(cooldown, 0);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError(exception);
+        }
+    }
+
+    private engine.Cooldown selectionCooldown() {
+        try {
+            var field = GameplaySettingsScreen.class
+                    .getDeclaredField("selectionCooldown");
+            field.setAccessible(true);
+            return (engine.Cooldown) field.get(screen);
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError(exception);
         }
@@ -274,6 +334,10 @@ class GameplaySettingsScreenTest {
         return intField("selectedScreenShake");
     }
 
+    private int lastHoveredOption() {
+        return intField("lastHoveredOption");
+    }
+
     private int intField(final String name) {
         try {
             var field = GameplaySettingsScreen.class.getDeclaredField(name);
@@ -297,16 +361,33 @@ class GameplaySettingsScreenTest {
     }
 
     private void moveMouse(final Point point) {
-        Core.getInputManager().mouseMoved(new MouseEvent(inputSource,
-                MouseEvent.MOUSE_MOVED, 0, 0, point.x, point.y, 0, false));
+        setMouse(point);
         screen.update();
     }
 
+    private void setMouse(final Point point) {
+        Core.getInputManager().mouseMoved(new MouseEvent(inputSource,
+                MouseEvent.MOUSE_MOVED, 0, 0, point.x, point.y, 0, false));
+    }
+
+    private void exitMouse() {
+        Core.getInputManager().mouseExited(new MouseEvent(inputSource,
+                MouseEvent.MOUSE_EXITED, 0, 0, -1, -1, 0, false));
+    }
+
     private void click(final Point point) {
+        pressMouse(point);
+        screen.update();
+        releaseMouse(point);
+    }
+
+    private void pressMouse(final Point point) {
         Core.getInputManager().mousePressed(new MouseEvent(inputSource,
                 MouseEvent.MOUSE_PRESSED, 0, 0, point.x, point.y, 1, false,
                 MouseEvent.BUTTON1));
-        screen.update();
+    }
+
+    private void releaseMouse(final Point point) {
         Core.getInputManager().mouseReleased(new MouseEvent(inputSource,
                 MouseEvent.MOUSE_RELEASED, 0, 0, point.x, point.y, 1, false,
                 MouseEvent.BUTTON1));
@@ -328,8 +409,7 @@ class GameplaySettingsScreenTest {
         Core.getInputManager().mouseReleased(new MouseEvent(inputSource,
                 MouseEvent.MOUSE_RELEASED, 0, 0, -1, -1, 1, false,
                 MouseEvent.BUTTON1));
-        Core.getInputManager().mouseExited(new MouseEvent(inputSource,
-                MouseEvent.MOUSE_EXITED, 0, 0, -1, -1, 0, false));
+        exitMouse();
         Core.getInputManager().clearLastPressedKey();
     }
 }
