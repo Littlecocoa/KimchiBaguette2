@@ -26,6 +26,7 @@ import engine.ControlsConfig;
 import engine.Core;
 import engine.DrawManager.SpriteType;
 import engine.GameClock;
+import engine.GameplayConfig;
 import engine.GameState;
 import entity.Bullet;
 import entity.BulletPool;
@@ -109,6 +110,9 @@ public class InfiniteGameScreen extends Screen {
 
 	public final void initialize() {
 		super.initialize();
+		ScreenShake.reset();
+		ScreenShake.setIntensity(
+				GameplayConfig.getScreenShakeIntensity());
 
 		this.ship = new Ship(this.width / 2, this.height - 30);
 		this.enemies = new ArrayList<ZigzagEnemyShip>();
@@ -150,11 +154,28 @@ public class InfiniteGameScreen extends Screen {
 		}
 
 		// Handle ESC toggle only during active gameplay (after inputDelay, before gameOver).
-		if (this.inputDelay.checkFinished() && !this.gameOver && isPauseKeyJustPressed()) {
-			togglePause();
+
+        boolean escapePressed = this.inputDelay.checkFinished()
+                && !this.gameOver
+                && isPauseKeyJustPressed();
+
+        int pauseAction = -1;
+
+        if (this.paused && !escapePressed) {
+            pauseAction = updatePauseMenu();
+        }
+
+        if (escapePressed || pauseAction == 0) {
+
+            if (escapePressed && isPaused()) {
+                AudioManager.playSFX("audio/sfx/menu_back.wav");
+            }
+
+            togglePause();
 			if (this.paused) {
 				GameClock.pause();
 				AudioManager.pauseBGM();
+				ScreenShake.reset();
 				if (this.runSession != null)
 					this.runSession.stopActiveSegment(System.nanoTime());
 			} else {
@@ -164,10 +185,11 @@ public class InfiniteGameScreen extends Screen {
 			}
 		}
 
-		if (this.paused) {
-			draw();
+        if (this.paused || pauseAction == 0) {
+            draw();
 			return;
 		}
+		ScreenShake.update();
 
 		//update the current lives remaining to the DifficultyAdjustWhilePlaying class
 		DifficultyAdjustWhilePlaying.getInstance().update(this.lives);
