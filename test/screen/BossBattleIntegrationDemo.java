@@ -1,5 +1,6 @@
 package screen;
 
+import java.awt.Canvas;
 import java.awt.Dimension;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -49,6 +50,9 @@ public final class BossBattleIntegrationDemo {
     private static final List<String> linesSeen = new ArrayList<String>();
     /** Frames where the viewport moved with the shake rather than staying put. */
     private static int viewportFollowedShake;
+    /** What the middle of the canvas read as while the window held still. */
+    private static int anchorX = Integer.MIN_VALUE;
+    private static int anchorY = Integer.MIN_VALUE;
 
     private BossBattleIntegrationDemo() {
     }
@@ -81,12 +85,12 @@ public final class BossBattleIntegrationDemo {
 
         // The boss has just spawned: SPAWNED is on the bus and the spawn line,
         // the spawn shake and the first frames all happen here.
-        run(game, update, director, SPAWN_FRAMES, "after spawn");
+        run(frame, game, update, director, SPAWN_FRAMES, "after spawn");
 
         // Into phase 2, then phase 3, then dead. Each crossing publishes
         // PHASE_CHANGED, and the last hit publishes DEFEATED.
         damageBoss.invoke(game, health / 3);
-        run(game, update, director, BETWEEN_HITS, "after the first third");
+        run(frame, game, update, director, BETWEEN_HITS, "after the first third");
 
         // Fullscreen for the rest of the fight, applied between frames as the
         // game applies it.
@@ -95,15 +99,15 @@ public final class BossBattleIntegrationDemo {
         reportDisplay("fullscreen", frame);
 
         damageBoss.invoke(game, health / 3);
-        run(game, update, director, BETWEEN_HITS, "after the second third");
+        run(frame, game, update, director, BETWEEN_HITS, "after the second third");
 
         damageBoss.invoke(game, health);
-        run(game, update, director, AFTER_DEFEAT, "after the boss dies");
+        run(frame, game, update, director, AFTER_DEFEAT, "after the boss dies");
 
         DisplayConfig.setFullscreen(false);
         frame.applyDisplaySettings();
         reportDisplay("windowed again", frame);
-        run(game, update, director, 30, "back in a window");
+        run(frame, game, update, director, 30, "back in a window");
 
         verdict();
     }
@@ -111,9 +115,13 @@ public final class BossBattleIntegrationDemo {
     /**
      * Runs frames of the real fight, sampling what each feature is doing.
      */
-    private static void run(final GameScreen game, final Method update,
-            final BossDialogueDirector director, final int frames,
-            final String what) throws Exception {
+    private static void run(final Frame frame, final GameScreen game,
+            final Method update, final BossDialogueDirector director,
+            final int frames, final String what) throws Exception {
+        // The window may have just changed shape, which moves the image for a
+        // reason that is not the shake.
+        anchorX = Integer.MIN_VALUE;
+        anchorY = Integer.MIN_VALUE;
         int shakeHere = 0;
         for (int i = 0; i < frames; i++) {
             update.invoke(game);
@@ -124,11 +132,19 @@ public final class BossBattleIntegrationDemo {
             shakeHere = Math.max(shakeHere, offset);
             largestShake = Math.max(largestShake, offset);
 
-            // The shake moves the image only. If it ever reached the viewport,
-            // every pointer position and every menu would jitter with it.
-            if (offset > 0 && DisplayConfig.toLogicalX(DisplayConfig
-                    .getViewportScale() * 0) != 0)
+            // The shake moves the image only. The middle of the canvas has to
+            // keep reading as the same logical pixel while the window holds
+            // still, however hard the screen is shaking: if the offset ever
+            // reached the viewport, every menu's hover would jitter with it.
+            Canvas target = frame.getRenderTarget();
+            int probeX = DisplayConfig.toLogicalX(target.getWidth() / 2);
+            int probeY = DisplayConfig.toLogicalY(target.getHeight() / 2);
+            if (anchorX == Integer.MIN_VALUE) {
+                anchorX = probeX;
+                anchorY = probeY;
+            } else if (probeX != anchorX || probeY != anchorY) {
                 viewportFollowedShake++;
+            }
 
             String line = director.getActiveLine();
             if (line != null && !linesSeen.contains(line))
@@ -206,8 +222,8 @@ public final class BossBattleIntegrationDemo {
             System.out.println("  - " + reason);
         System.out.println();
         System.out.println("The fight itself ran to the end with no crash, so"
-                + " the three features do not conflict; two of them are not"
-                + " finished. Re-run this once the tickets above land.");
+                + " whatever is listed above is a gap in one feature rather"
+                + " than the three of them conflicting.");
         System.exit(1);
     }
 }
