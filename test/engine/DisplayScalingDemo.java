@@ -154,9 +154,36 @@ public final class DisplayScalingDemo {
         Thread.sleep(SETTLE_MILLIS);
     }
 
+    /**
+     * Waits until the presented image belongs to the window as it is now.
+     *
+     * A resize reaches the canvas and the next presented frame a moment after
+     * the call that asked for it, and leaving fullscreen can take longer than
+     * any fixed wait is honest about. Reporting in between describes a window
+     * that no longer exists.
+     *
+     * @param frame
+     *              Window to wait on.
+     */
+    private static void awaitPresented(final Frame frame) throws Exception {
+        for (int attempt = 0; attempt < 60; attempt++) {
+            Dimension content = frame.getRenderTarget().getSize();
+            if (content.width > 0 && content.height > 0
+                    && DisplayConfig.getViewportImageWidth() > 0
+                    && DisplayConfig.getViewportImageWidth() <= content.width
+                    && DisplayConfig.getViewportImageHeight()
+                            <= content.height)
+                return;
+            Thread.sleep(50);
+        }
+        System.out.println("  waited        the image never settled into the"
+                + " window; the report below describes a window mid-resize");
+    }
+
     private static void report(final String what, final Frame frame,
             final DrawManager drawManager, final Screen screen)
             throws Exception {
+        awaitPresented(frame);
         Dimension window = frame.getSize();
         Dimension content = frame.getRenderTarget().getSize();
         int scale = DisplayConfig.getViewportScale();
