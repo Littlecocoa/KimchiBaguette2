@@ -77,6 +77,23 @@ public class Screen {
 	/** Navigation cooldown independent of the gameplay clock. */
 	private Cooldown pauseSelectionCooldown;
 
+	/** No answer yet on the abandon confirmation. */
+	protected static final int ABANDON_NONE = -1;
+	/** The player kept playing. */
+	protected static final int ABANDON_NO = 0;
+	/** The player confirmed leaving the run. */
+	protected static final int ABANDON_YES = 1;
+	/** Whether the abandon confirmation is open. */
+	private boolean confirmingAbandon;
+	/** Selected answer: ABANDON_NO or ABANDON_YES. */
+	private int selectedAbandonOption = ABANDON_NO;
+	/** Answer hovered on the previous frame, -1 if none. */
+	private int lastHoveredAbandonOption = -1;
+	/** Previous state of the confirmation key. */
+	private boolean abandonSpaceWasDown;
+	/** Previous state of the mouse button. */
+	private boolean abandonMouseWasDown;
+
 	/**
 	 * Constructor, establishes the properties of the screen.
 	 *
@@ -260,6 +277,105 @@ public class Screen {
 	 */
 	public final int getSelectedPauseOption() {
 		return this.selectedPauseOption;
+	}
+
+	/**
+	 * Opens the "abandon this run?" confirmation, with "No" selected.
+	 */
+	protected final void openAbandonConfirm() {
+		this.confirmingAbandon = true;
+		this.selectedAbandonOption = ABANDON_NO;
+		this.lastHoveredAbandonOption = -1;
+		this.pauseSelectionCooldown.reset();
+		// Keys and clicks already held (the one that opened it) do not count.
+		this.abandonSpaceWasDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
+		this.abandonMouseWasDown = inputManager.isMousePressed();
+	}
+
+	/**
+	 * Returns whether the abandon confirmation is open.
+	 *
+	 * @return True if it is open.
+	 */
+	public final boolean isConfirmingAbandon() {
+		return this.confirmingAbandon;
+	}
+
+	/**
+	 * Returns the answer currently selected in the abandon confirmation.
+	 *
+	 * @return ABANDON_NO or ABANDON_YES.
+	 */
+	public final int getSelectedAbandonOption() {
+		return this.selectedAbandonOption;
+	}
+
+	/**
+	 * Handles the abandon confirmation: up/down and Space, mouse hover and
+	 * click, and ESC to cancel. The confirmation closes on "No" or ESC.
+	 *
+	 * @param escapePressed
+	 *            Whether ESC was just pressed on this frame.
+	 * @return ABANDON_YES to leave the run, ABANDON_NO if it was cancelled,
+	 *         ABANDON_NONE while the player has not answered.
+	 */
+	protected final int updateAbandonConfirm(final boolean escapePressed) {
+		if (escapePressed) {
+			AudioManager.playSFX("audio/sfx/menu_back.wav");
+			this.confirmingAbandon = false;
+			return ABANDON_NO;
+		}
+
+		int hovered = drawManager.getAbandonConfirmOptionAt(this,
+				inputManager.getMouseX(), inputManager.getMouseY());
+		if (hovered != this.lastHoveredAbandonOption) {
+			this.lastHoveredAbandonOption = hovered;
+			if (hovered != -1 && hovered != this.selectedAbandonOption) {
+				this.selectedAbandonOption = hovered;
+				AudioManager.playSFX("audio/sfx/menu_move.wav");
+			}
+		}
+
+		boolean mouseDown = inputManager.isMousePressed();
+		boolean newClick = mouseDown && !this.abandonMouseWasDown;
+		this.abandonMouseWasDown = mouseDown;
+		boolean spaceDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
+		boolean newSpacePress = spaceDown && !this.abandonSpaceWasDown;
+		this.abandonSpaceWasDown = spaceDown;
+
+		if (newClick && hovered != -1) {
+			this.selectedAbandonOption = hovered;
+			return answerAbandonConfirm();
+		}
+		if (newSpacePress)
+			return answerAbandonConfirm();
+
+		if (!this.pauseSelectionCooldown.checkFinished())
+			return ABANDON_NONE;
+
+		boolean up = inputManager.isKeyDown(KeyEvent.VK_UP)
+				|| inputManager.isKeyDown(KeyEvent.VK_W);
+		boolean down = inputManager.isKeyDown(KeyEvent.VK_DOWN)
+				|| inputManager.isKeyDown(KeyEvent.VK_S);
+		if (up || down) {
+			// Two answers only, so both directions switch between them.
+			this.selectedAbandonOption = this.selectedAbandonOption == ABANDON_YES
+					? ABANDON_NO : ABANDON_YES;
+			this.pauseSelectionCooldown.reset();
+			AudioManager.playSFX("audio/sfx/menu_move.wav");
+		}
+		return ABANDON_NONE;
+	}
+
+	/** Applies the selected answer. */
+	private int answerAbandonConfirm() {
+		if (this.selectedAbandonOption == ABANDON_YES) {
+			AudioManager.playSFX("audio/sfx/menu_select.wav");
+			return ABANDON_YES;
+		}
+		AudioManager.playSFX("audio/sfx/menu_back.wav");
+		this.confirmingAbandon = false;
+		return ABANDON_NO;
 	}
 
 	/**
