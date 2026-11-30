@@ -176,6 +176,13 @@ public class InfiniteGameScreen extends Screen {
             pauseAction = updatePauseMenu();
         }
 
+        // Open settings without leaving the paused game.
+        if (pauseAction == 1) {
+            openPauseSettings();
+            draw();
+            return;
+        }
+
         // "Abandon run" asks for confirmation before leaving.
         if (pauseAction == 2) {
             openAbandonConfirm();

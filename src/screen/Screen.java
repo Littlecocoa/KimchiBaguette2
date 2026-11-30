@@ -279,6 +279,65 @@ public class Screen {
 		return this.selectedPauseOption;
 	}
 
+    /**
+     * Opens settings from the pause menu without leaving
+     * or reinitializing the current game.
+     */
+    protected final void openPauseSettings() {
+        int nextScreen = 4;
+
+        try {
+            while (nextScreen >= 4 && nextScreen <= 7) {
+                Screen settingsScreen;
+
+                switch (nextScreen) {
+                    case 4:
+                        settingsScreen = new SettingsScreen(
+                                this.width, this.height, this.fps);
+                        break;
+
+                    case 5:
+                        settingsScreen = new AudioControlScreen(
+                                this.width, this.height, this.fps);
+                        break;
+
+                    case 6:
+                        settingsScreen = new ControlsSettingsScreen(
+                                this.width, this.height, this.fps);
+                        break;
+
+                    case 7:
+                        settingsScreen = new GameplaySettingsScreen(
+                                this.width, this.height, this.fps);
+                        break;
+
+                    default:
+                        return;
+                }
+
+                settingsScreen.initialize();
+                nextScreen = settingsScreen.run();
+            }
+        } finally {
+            // Ignore keys and clicks held when returning to pause.
+            this.pauseKeyWasDown =
+                    inputManager.isKeyDown(KeyEvent.VK_ESCAPE);
+
+            this.pauseSpaceWasDown =
+                    inputManager.isKeyDown(KeyEvent.VK_SPACE);
+
+            this.pauseMouseWasDown =
+                    inputManager.isMousePressed();
+
+            this.lastHoveredPauseOption =
+                    drawManager.getPauseMenuOptionAt(
+                            this, inputManager.getMouseX(),
+                            inputManager.getMouseY());
+
+            this.pauseSelectionCooldown.reset();
+        }
+    }
+
 	/**
 	 * Opens the "abandon this run?" confirmation, with "No" selected.
 	 */
