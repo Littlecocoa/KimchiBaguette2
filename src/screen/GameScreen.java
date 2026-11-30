@@ -767,12 +767,12 @@ public class GameScreen extends Screen {
                     if (!this.annihilator.isReady()) {
                         this.spaceHeldSince = 0;
                     } else if (this.spaceHeldSince == 0) {
-                        this.spaceHeldSince = System.currentTimeMillis();
+                        this.spaceHeldSince = GameClock.now();
                     }
 
                     if (this.spaceHeldSince != 0
                             && this.level == OrbitalAnnihilator.REQUIRED_LEVEL
-							&& System.currentTimeMillis() - this.spaceHeldSince >= ANNIHILATOR_HOLD_TIME) {
+							&& GameClock.now() - this.spaceHeldSince >= ANNIHILATOR_HOLD_TIME) {
                         this.annihilator.trigger();
 						// Charging stops the ship shooting, so a burst that
 						// is still owed is dropped rather than fired when
