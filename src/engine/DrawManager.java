@@ -144,6 +144,8 @@ public final class DrawManager {
 
     /** Options of the pause menu, in order. */
     private static final String[] PAUSE_MENU_OPTIONS = {"Resume", "Settings", "Abandon run"};
+    /** Answers of the abandon confirmation: No is index 0, Yes is index 1. */
+    private static final String[] ABANDON_CONFIRM_OPTIONS = {"No", "Yes"};
     /** Rows of the gameplay settings menu, in order. */
     private static final String[] GAMEPLAY_SETTINGS_OPTIONS = {
             "Difficulty", "Screen Shake"
@@ -560,6 +562,11 @@ public final class DrawManager {
         backBufferGraphics.setColor(GameColors.TEXT);
         drawCenteredBigString(screen, "Paused", centerY - 30);
 
+        if (screen.isConfirmingAbandon()) {
+            drawAbandonConfirm(screen, centerY);
+            return;
+        }
+
         String[] options = PAUSE_MENU_OPTIONS;
 
         for (int i = 0; i < options.length; i++) {
@@ -572,6 +579,41 @@ public final class DrawManager {
         }
     }
 
+
+    /**
+     * Draws the "abandon this run?" question and its two answers.
+     *
+     * @param screen
+     *               Screen to draw on.
+     * @param centerY
+     *               Vertical center of the pause overlay.
+     */
+    private void drawAbandonConfirm(final Screen screen, final int centerY) {
+        backBufferGraphics.setColor(GameColors.TEXT);
+        drawCenteredRegularString(screen, "Abandon this run?", centerY + 20);
+
+        for (int i = 0; i < ABANDON_CONFIRM_OPTIONS.length; i++) {
+            backBufferGraphics.setColor(
+                    i == screen.getSelectedAbandonOption()
+                            ? Color.GREEN : Color.WHITE);
+            drawCenteredRegularString(screen, ABANDON_CONFIRM_OPTIONS[i],
+                    centerY + 55 + i * 35);
+        }
+    }
+
+    /**
+     * Returns the abandon confirmation answer under the mouse.
+     *
+     * @return 0 for No, 1 for Yes, or -1 if none.
+     */
+    public int getAbandonConfirmOptionAt(final Screen screen,
+            final int mouseX, final int mouseY) {
+        if (fontRegularMetrics == null)
+            return -1;
+
+        return getCenteredOptionAt(screen, ABANDON_CONFIRM_OPTIONS,
+                screen.getHeight() / 2 + 55, 35, mouseX, mouseY);
+    }
 
     /**
      * Draws an icon to the left of a centered menu label. The selected

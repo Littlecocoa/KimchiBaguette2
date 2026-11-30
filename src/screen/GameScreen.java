@@ -225,6 +225,8 @@ public class GameScreen extends Screen {
     private boolean stageCleared;
     /** Checks if the level is finished. */
     private boolean levelFinished;
+    /** Whether the player left the stage through the pause menu. */
+    private boolean abandoned;
     /** Checks if a bonus life is received. */
     private boolean bonusLife;
     /** Orbital Annihilator (Doomsday Laser), only available on level 7. */
@@ -623,8 +625,24 @@ public class GameScreen extends Screen {
 
         int pauseAction = -1;
 
+        // While the abandon confirmation is open the game stays frozen,
+        // and ESC cancels the confirmation instead of resuming.
+        if (isConfirmingAbandon()) {
+            if (updateAbandonConfirm(escapePressed) == ABANDON_YES) {
+                abandonRun();
+                return;
+            }
+            draw();
+            return;
+        }
+
         if (isPaused() && !escapePressed) {
             pauseAction = updatePauseMenu();
+        }
+
+        // "Abandon run" asks for confirmation before leaving.
+        if (pauseAction == 2) {
+            openAbandonConfirm();
         }
 
         if (escapePressed || pauseAction == 0) {
@@ -1503,6 +1521,23 @@ public class GameScreen extends Screen {
 				return true;
 		return false;
 	}
+
+    /** Leaves the stage once the player has confirmed abandoning the run. */
+    private void abandonRun() {
+        this.abandoned = true;
+        if (this.recordsService != null && this.runSession != null)
+            this.recordsService.abandonRun(this.runSession.getRunId());
+        if (this.runSession != null)
+            this.runSession.stopActiveSegment(System.nanoTime());
+        GameClock.resume();
+        AudioManager.resumeBGM();
+        this.isRunning = false;
+    }
+
+    /** @return Whether the player abandoned the run from the pause menu. */
+    public final boolean isAbandoned() {
+        return this.abandoned;
+    }
 
     public final boolean isStageCleared() {
         return this.stageCleared;
