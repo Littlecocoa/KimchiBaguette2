@@ -17,32 +17,46 @@ import java.util.prefs.Preferences;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import vfx.ScreenShake;
 
 class GameplaySettingsScreenTest {
+    private static final String DIFFICULTY_KEY = "difficulty";
+    private static final String SCREEN_SHAKE_KEY = "screenShakeIntensity";
+
     private final Canvas inputSource = new Canvas();
-    private int previousDifficulty;
-    private double previousScreenShake;
+    private String previousDifficultyPreference;
+    private String previousScreenShakePreference;
+    private double previousScreenShakeIntensity;
+    private double previousScreenShakeTrauma;
     private boolean previousMute;
     private GameplaySettingsScreen screen;
 
     @BeforeEach
     void setUp() {
-        previousDifficulty = GameplayConfig.getDifficulty();
-        previousScreenShake = GameplayConfig.getScreenShakeIntensity();
+        Preferences preferences = gameplayPreferences();
+        previousDifficultyPreference = preferences.get(DIFFICULTY_KEY, null);
+        previousScreenShakePreference = preferences.get(SCREEN_SHAKE_KEY, null);
+        previousScreenShakeIntensity = ScreenShake.getIntensity();
+        previousScreenShakeTrauma = ScreenShake.getTrauma();
         previousMute = AudioManager.isMuted();
         AudioManager.setMuted(true);
         releaseInput();
         GameplayConfig.setDifficulty(GameplayConfig.NORMAL);
         GameplayConfig.setScreenShakeIntensity(
                 GameplayConfig.SCREEN_SHAKE_NORMAL);
+        ScreenShake.reset();
+        ScreenShake.setIntensity(GameplayConfig.SCREEN_SHAKE_NORMAL);
         openScreen();
     }
 
     @AfterEach
     void cleanUp() {
         releaseInput();
-        GameplayConfig.setDifficulty(previousDifficulty);
-        GameplayConfig.setScreenShakeIntensity(previousScreenShake);
+        restorePreference(DIFFICULTY_KEY, previousDifficultyPreference);
+        restorePreference(SCREEN_SHAKE_KEY, previousScreenShakePreference);
+        ScreenShake.reset();
+        ScreenShake.add(previousScreenShakeTrauma);
+        ScreenShake.setIntensity(previousScreenShakeIntensity);
         AudioManager.setMuted(previousMute);
     }
 
@@ -62,6 +76,106 @@ class GameplaySettingsScreenTest {
         assertEquals(GameplayConfig.HARD, GameplayConfig.getDifficulty());
         assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
                 GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
+                ScreenShake.getIntensity());
+    }
+
+    @Test
+    void keyboardCanSelectConfirmAndSaveBothSettings() {
+        tap(KeyEvent.VK_RIGHT);
+        tap(KeyEvent.VK_S);
+        tap(KeyEvent.VK_A);
+        tap(KeyEvent.VK_DOWN);
+
+        assertEquals(2, selectedOption());
+        assertTrue(screen.isRunning);
+
+        tap(KeyEvent.VK_SPACE);
+
+        assertFalse(screen.isRunning);
+        assertEquals(GameplayConfig.HARD, GameplayConfig.getDifficulty());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
+                GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
+                ScreenShake.getIntensity());
+    }
+
+    @Test
+    void horizontalKeysOnConfirmKeepValuesAndStartFeedbackCooldown() {
+        tap(KeyEvent.VK_W);
+        assertEquals(2, selectedOption());
+
+        key(KeyEvent.VK_LEFT, true);
+        screen.update();
+        key(KeyEvent.VK_LEFT, false);
+        assertEquals(GameplayConfig.NORMAL, selectedDifficulty());
+        assertEquals(2, selectedScreenShake());
+        assertFalse(selectionCooldown().checkFinished());
+
+        finishSelectionCooldown();
+        tap(KeyEvent.VK_D);
+        assertEquals(GameplayConfig.NORMAL, selectedDifficulty());
+        assertEquals(2, selectedScreenShake());
+        assertTrue(screen.isRunning);
+    }
+
+    @Test
+    void confirmHoverDoesNotStealKeyboardSelection() {
+        tap(KeyEvent.VK_DOWN);
+        assertEquals(1, selectedOption());
+
+        Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
+        moveMouse(confirm);
+        assertEquals(1, selectedOption());
+        assertEquals(6, lastHoveredOption());
+
+        exitMouse();
+        screen.update();
+        assertEquals(1, selectedOption());
+        assertEquals(-1, lastHoveredOption());
+
+        tap(KeyEvent.VK_LEFT);
+        assertEquals(1, selectedOption());
+        assertEquals(1, selectedScreenShake());
+    }
+
+    @Test
+    void stationaryMouseOverConfirmDoesNotChangeInitialSelection() {
+        Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
+        setMouse(confirm);
+
+        openScreen();
+
+        assertEquals(0, selectedOption());
+        assertEquals(-1, lastHoveredOption());
+    }
+
+    @Test
+    void heldMouseFromPreviousScreenDoesNotConfirmSettings() {
+        Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
+        setMouse(confirm);
+        pressMouse(confirm);
+
+        openScreen();
+
+        assertTrue(screen.isRunning);
+        assertEquals(0, selectedOption());
+        assertEquals(-1, lastHoveredOption());
+
+        releaseMouse(confirm);
+        screen.update();
+    }
+
+    @Test
+    void keyboardInputClearsMouseHoverSelection() {
+        Point confirm = findOption(6, GameplayConfig.NORMAL, 2);
+        moveMouse(confirm);
+        assertEquals(6, lastHoveredOption());
+
+        tap(KeyEvent.VK_DOWN);
+
+        assertEquals(1, selectedOption());
+        assertEquals(-1, lastHoveredOption());
     }
 
     @Test
@@ -75,6 +189,21 @@ class GameplaySettingsScreenTest {
         assertEquals(GameplayConfig.NORMAL, GameplayConfig.getDifficulty());
         assertEquals(GameplayConfig.SCREEN_SHAKE_NORMAL,
                 GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_NORMAL,
+                ScreenShake.getIntensity());
+    }
+
+    @Test
+    void savedSettingsAreLoadedWhenTheScreenIsReopened() {
+        tap(KeyEvent.VK_RIGHT);
+        tap(KeyEvent.VK_DOWN);
+        tap(KeyEvent.VK_LEFT);
+        tap(KeyEvent.VK_SPACE);
+
+        openScreen();
+
+        assertEquals(GameplayConfig.HARD, selectedDifficulty());
+        assertEquals(1, selectedScreenShake());
     }
 
     @Test
@@ -107,6 +236,46 @@ class GameplaySettingsScreenTest {
         assertEquals(GameplayConfig.HARD, GameplayConfig.getDifficulty());
         assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
                 GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
+                ScreenShake.getIntensity());
+    }
+
+    @Test
+    void confirmImmediatelyAppliesEveryScreenShakeLevel() {
+        double[] values = {
+                GameplayConfig.SCREEN_SHAKE_OFF,
+                GameplayConfig.SCREEN_SHAKE_LOW,
+                GameplayConfig.SCREEN_SHAKE_NORMAL
+        };
+
+        for (int option = 0; option < values.length; option++) {
+            GameplayConfig.setScreenShakeIntensity(
+                    GameplayConfig.SCREEN_SHAKE_NORMAL);
+            ScreenShake.setIntensity(option == 2
+                    ? GameplayConfig.SCREEN_SHAKE_OFF
+                    : GameplayConfig.SCREEN_SHAKE_NORMAL);
+            openScreen();
+
+            Point screenShakeValue = findOption(3 + option,
+                    GameplayConfig.NORMAL, 2);
+            moveMouse(screenShakeValue);
+            click(screenShakeValue);
+
+            Point confirm = findOption(6, GameplayConfig.NORMAL, option);
+            moveMouse(confirm);
+            click(confirm);
+
+            assertEquals(values[option],
+                    GameplayConfig.getScreenShakeIntensity());
+            assertEquals(values[option], ScreenShake.getIntensity());
+
+            ScreenShake.reset();
+            ScreenShake.add(1.0);
+            if (values[option] == GameplayConfig.SCREEN_SHAKE_OFF) {
+                assertEquals(0, ScreenShake.getOffsetX());
+                assertEquals(0, ScreenShake.getOffsetY());
+            }
+        }
     }
 
     @Test
@@ -148,8 +317,7 @@ class GameplaySettingsScreenTest {
 
     @Test
     void screenShakeDefaultsToNormalWhenNoPreferenceExists() {
-        Preferences.userNodeForPackage(GameplayConfig.class)
-                .remove("screenShakeIntensity");
+        gameplayPreferences().remove(SCREEN_SHAKE_KEY);
 
         assertEquals(GameplayConfig.SCREEN_SHAKE_NORMAL,
                 GameplayConfig.getScreenShakeIntensity());
@@ -172,14 +340,21 @@ class GameplaySettingsScreenTest {
 
     private void finishSelectionCooldown() {
         try {
-            var field = GameplaySettingsScreen.class
-                    .getDeclaredField("selectionCooldown");
-            field.setAccessible(true);
-            var cooldown = (engine.Cooldown) field.get(screen);
-            cooldown.setDuration(0);
+            var cooldown = selectionCooldown();
             var time = engine.Cooldown.class.getDeclaredField("time");
             time.setAccessible(true);
             time.setLong(cooldown, 0);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError(exception);
+        }
+    }
+
+    private engine.Cooldown selectionCooldown() {
+        try {
+            var field = GameplaySettingsScreen.class
+                    .getDeclaredField("selectionCooldown");
+            field.setAccessible(true);
+            return (engine.Cooldown) field.get(screen);
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError(exception);
         }
@@ -203,17 +378,72 @@ class GameplaySettingsScreenTest {
         return (FontMetrics) field.get(null);
     }
 
+    private int selectedOption() {
+        return intField("selectedOption");
+    }
+
+    private int selectedDifficulty() {
+        return intField("selectedDifficulty");
+    }
+
+    private int selectedScreenShake() {
+        return intField("selectedScreenShake");
+    }
+
+    private int lastHoveredOption() {
+        return intField("lastHoveredOption");
+    }
+
+    private int intField(final String name) {
+        try {
+            var field = GameplaySettingsScreen.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.getInt(screen);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError(exception);
+        }
+    }
+
+    private Preferences gameplayPreferences() {
+        return Preferences.userNodeForPackage(GameplayConfig.class);
+    }
+
+    private void restorePreference(final String key, final String value) {
+        if (value == null) {
+            gameplayPreferences().remove(key);
+        } else {
+            gameplayPreferences().put(key, value);
+        }
+    }
+
     private void moveMouse(final Point point) {
-        Core.getInputManager().mouseMoved(new MouseEvent(inputSource,
-                MouseEvent.MOUSE_MOVED, 0, 0, point.x, point.y, 0, false));
+        setMouse(point);
         screen.update();
     }
 
+    private void setMouse(final Point point) {
+        Core.getInputManager().mouseMoved(new MouseEvent(inputSource,
+                MouseEvent.MOUSE_MOVED, 0, 0, point.x, point.y, 0, false));
+    }
+
+    private void exitMouse() {
+        Core.getInputManager().mouseExited(new MouseEvent(inputSource,
+                MouseEvent.MOUSE_EXITED, 0, 0, -1, -1, 0, false));
+    }
+
     private void click(final Point point) {
+        pressMouse(point);
+        screen.update();
+        releaseMouse(point);
+    }
+
+    private void pressMouse(final Point point) {
         Core.getInputManager().mousePressed(new MouseEvent(inputSource,
                 MouseEvent.MOUSE_PRESSED, 0, 0, point.x, point.y, 1, false,
                 MouseEvent.BUTTON1));
-        screen.update();
+    }
+
+    private void releaseMouse(final Point point) {
         Core.getInputManager().mouseReleased(new MouseEvent(inputSource,
                 MouseEvent.MOUSE_RELEASED, 0, 0, point.x, point.y, 1, false,
                 MouseEvent.BUTTON1));
@@ -235,8 +465,7 @@ class GameplaySettingsScreenTest {
         Core.getInputManager().mouseReleased(new MouseEvent(inputSource,
                 MouseEvent.MOUSE_RELEASED, 0, 0, -1, -1, 1, false,
                 MouseEvent.BUTTON1));
-        Core.getInputManager().mouseExited(new MouseEvent(inputSource,
-                MouseEvent.MOUSE_EXITED, 0, 0, -1, -1, 0, false));
+        exitMouse();
         Core.getInputManager().clearLastPressedKey();
     }
 }

@@ -6,14 +6,18 @@ import audio.AudioManager;
 import engine.Cooldown;
 import engine.Core;
 import engine.GameplayConfig;
+import vfx.ScreenShake;
 
 public class GameplaySettingsScreen extends Screen {
     private static final int DIFFICULTY_OPTION = 0;
     private static final int SCREEN_SHAKE_OPTION = 1;
-    private static final int OPTION_COUNT = 2;
+    private static final int CONFIRM_OPTION = 2;
+    private static final int OPTION_COUNT = 3;
     private static final int VALUE_COUNT = 3;
-    private static final int CONFIRM_OPTION = OPTION_COUNT * VALUE_COUNT;
+    private static final int CONFIRM_HIT_OPTION = CONFIRM_OPTION * VALUE_COUNT;
     private static final int SELECTION_TIME = 200;
+    private static final String INVALID_SELECTION_SOUND =
+            "audio/sfx/shop_purchase_failure.wav";
 
     private static final double[] SCREEN_SHAKE_VALUES = {
             GameplayConfig.SCREEN_SHAKE_OFF,
@@ -27,6 +31,9 @@ public class GameplaySettingsScreen extends Screen {
     private int selectedScreenShake;
     /** Option under the mouse on the last frame, -1 if none. */
     private int lastHoveredOption = -1;
+    /** Mouse position captured on the previous frame. */
+    private int lastMouseX;
+    private int lastMouseY;
     /** Starts true so a click held from the previous screen is ignored. */
     private boolean wasMousePressed = true;
 
@@ -40,6 +47,8 @@ public class GameplaySettingsScreen extends Screen {
                 GameplayConfig.getScreenShakeIntensity());
         this.selectionCooldown = Core.getMenuCooldown(SELECTION_TIME);
         this.selectionCooldown.reset();
+        this.lastMouseX = inputManager.getMouseX();
+        this.lastMouseY = inputManager.getMouseY();
     }
 
     @Override
@@ -53,16 +62,18 @@ public class GameplaySettingsScreen extends Screen {
         super.update();
         draw();
 
+        int mouseX = inputManager.getMouseX();
+        int mouseY = inputManager.getMouseY();
         int hoveredOption = drawManager.getGameplaySettingsOptionAt(this,
                 selectedDifficulty, selectedScreenShake,
-                inputManager.getMouseX(), inputManager.getMouseY());
+                mouseX, mouseY);
 
-        // Select a setting row when the mouse moves onto one of its values.
-        if (hoveredOption != lastHoveredOption) {
+        boolean mouseMoved = mouseX != lastMouseX || mouseY != lastMouseY;
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
+        if (mouseMoved && hoveredOption != lastHoveredOption) {
             lastHoveredOption = hoveredOption;
-            int hoveredSetting = getSettingIndex(hoveredOption);
-            if (hoveredSetting != -1 && hoveredSetting != selectedOption) {
-                selectedOption = hoveredSetting;
+            if (hoveredOption != -1 && inputDelay.checkFinished()) {
                 AudioManager.playSFX("audio/sfx/menu_move.wav");
             }
         }
@@ -73,7 +84,8 @@ public class GameplaySettingsScreen extends Screen {
 
         if (newMouseClick && hoveredOption != -1
                 && inputDelay.checkFinished()) {
-            if (hoveredOption == CONFIRM_OPTION) {
+            lastHoveredOption = hoveredOption;
+            if (hoveredOption == CONFIRM_HIT_OPTION) {
                 confirmSettings();
                 return;
             }
@@ -90,25 +102,23 @@ public class GameplaySettingsScreen extends Screen {
 
         if (inputManager.isKeyDown(KeyEvent.VK_UP)
                 || inputManager.isKeyDown(KeyEvent.VK_W)) {
+            clearMouseHover();
             selectedOption = (selectedOption - 1 + OPTION_COUNT)
                     % OPTION_COUNT;
             selectionCooldown.reset();
             AudioManager.playSFX("audio/sfx/menu_move.wav");
         } else if (inputManager.isKeyDown(KeyEvent.VK_DOWN)
                 || inputManager.isKeyDown(KeyEvent.VK_S)) {
+            clearMouseHover();
             selectedOption = (selectedOption + 1) % OPTION_COUNT;
             selectionCooldown.reset();
             AudioManager.playSFX("audio/sfx/menu_move.wav");
         } else if (inputManager.isKeyDown(KeyEvent.VK_LEFT)
                 || inputManager.isKeyDown(KeyEvent.VK_A)) {
-            changeSelectedValue(-1);
-            selectionCooldown.reset();
-            AudioManager.playSFX("audio/sfx/menu_move.wav");
+            changeSelectedValueIfPossible(-1);
         } else if (inputManager.isKeyDown(KeyEvent.VK_RIGHT)
                 || inputManager.isKeyDown(KeyEvent.VK_D)) {
-            changeSelectedValue(1);
-            selectionCooldown.reset();
-            AudioManager.playSFX("audio/sfx/menu_move.wav");
+            changeSelectedValueIfPossible(1);
         } else if (inputManager.isKeyDown(KeyEvent.VK_SPACE)) {
             confirmSettings();
         } else if (inputManager.isKeyDown(KeyEvent.VK_ESCAPE)) {
@@ -128,6 +138,22 @@ public class GameplaySettingsScreen extends Screen {
         setSelectedValue(selectedOption, newValue);
     }
 
+    private void changeSelectedValueIfPossible(final int amount) {
+        clearMouseHover();
+        if (selectedOption == CONFIRM_OPTION) {
+            selectionCooldown.reset();
+            AudioManager.playSFX(INVALID_SELECTION_SOUND);
+            return;
+        }
+        changeSelectedValue(amount);
+        selectionCooldown.reset();
+        AudioManager.playSFX("audio/sfx/menu_move.wav");
+    }
+
+    private void clearMouseHover() {
+        lastHoveredOption = -1;
+    }
+
     private void setSelectedValue(final int setting, final int value) {
         if (setting == DIFFICULTY_OPTION) {
             selectedDifficulty = value;
@@ -137,8 +163,15 @@ public class GameplaySettingsScreen extends Screen {
     }
 
     private static int getSettingIndex(final int option) {
-        return option < 0 || option >= CONFIRM_OPTION
+        return option < 0 || option >= CONFIRM_HIT_OPTION
                 ? -1 : option / VALUE_COUNT;
+    }
+
+    private static int getNavigationOption(final int option) {
+        if (option == CONFIRM_HIT_OPTION) {
+            return CONFIRM_OPTION;
+        }
+        return getSettingIndex(option);
     }
 
     private static int getScreenShakeOption(final double intensity) {
@@ -157,16 +190,21 @@ public class GameplaySettingsScreen extends Screen {
         GameplayConfig.setDifficulty(selectedDifficulty);
         GameplayConfig.setScreenShakeIntensity(
                 SCREEN_SHAKE_VALUES[selectedScreenShake]);
+        ScreenShake.setIntensity(SCREEN_SHAKE_VALUES[selectedScreenShake]);
         AudioManager.playSFX("audio/sfx/menu_back.wav");
         returnCode = 4;
         isRunning = false;
     }
 
     private void draw() {
+        int highlightedOption = getNavigationOption(lastHoveredOption);
+        if (highlightedOption == -1) {
+            highlightedOption = selectedOption;
+        }
         drawManager.initDrawing(this);
-        drawManager.drawGameplaySettings(this, selectedOption,
+        drawManager.drawGameplaySettings(this, highlightedOption,
                 selectedDifficulty, selectedScreenShake,
-                lastHoveredOption == CONFIRM_OPTION);
+                highlightedOption == CONFIRM_OPTION);
         drawManager.completeDrawing(this);
     }
 }

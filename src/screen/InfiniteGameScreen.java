@@ -428,7 +428,7 @@ public class InfiniteGameScreen extends Screen {
 					this.particleSystem.spawnEnemyExplosion(
 							enemy.getPositionX() + enemy.getWidth() / 2,
 							enemy.getPositionY() + enemy.getHeight() / 2);
-					ScreenShake.raiseTo(0.40);
+					ScreenShake.raiseTo(0.45);
 					iterator.remove();
 					recyclable.add(bullet);
 					break;
@@ -475,7 +475,7 @@ public class InfiniteGameScreen extends Screen {
 				this.particleSystem.spawnEnemyExplosion(
 						rammed.getPositionX() + rammed.getWidth() / 2,
 						rammed.getPositionY() + rammed.getHeight() / 2);
-				ScreenShake.raiseTo(0.40);
+				ScreenShake.raiseTo(0.45);
 				this.ship.destroy();
 				this.ship.triggerDamageFeedback();
 				// Crashed into an enemy: same hit sound as a bullet hit.
@@ -483,7 +483,7 @@ public class InfiniteGameScreen extends Screen {
 				this.particleSystem.spawnPlayerExplosion(
 						this.ship.getPositionX() + this.ship.getWidth() / 2,
 						this.ship.getPositionY() + this.ship.getHeight() / 2);
-				ScreenShake.add(0.80);
+				ScreenShake.raiseTo(0.80);
 				this.lives--;
 				if (this.lives == 1) {
 					AudioManager.playBGM("audio/bgm/music_game_urgent.wav");
