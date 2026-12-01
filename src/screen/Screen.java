@@ -76,6 +76,11 @@ public class Screen {
 	private boolean pauseMouseWasDown;
 	/** Navigation cooldown independent of the gameplay clock. */
 	private Cooldown pauseSelectionCooldown;
+	/**
+	 * True after "Resume" was picked in the pause menu, until SPACE and the
+	 * fire key are both released, so the key that picked Resume cannot fire.
+	 */
+	private boolean actionKeysLocked;
 
 	/** No answer yet on the abandon confirmation. */
 	protected static final int ABANDON_NONE = -1;
@@ -264,6 +269,31 @@ public class Screen {
 	}
 
 	/**
+	 * Locks SPACE and the fire key until the player releases them. Called when
+	 * the game resumes from the pause menu, because the key that picked
+	 * "Resume" is usually SPACE, which is also the default fire key.
+	 */
+	protected final void lockActionKeysUntilReleased() {
+		this.actionKeysLocked = true;
+	}
+
+	/**
+	 * Checks whether the action keys are still locked after a resume. The lock
+	 * ends on the first frame where SPACE and the fire key are both up. Call it
+	 * once per gameplay frame.
+	 *
+	 * @return True while the key that picked "Resume" is still held.
+	 */
+	protected final boolean areActionKeysLocked() {
+		if (this.actionKeysLocked
+				&& !inputManager.isKeyDown(KeyEvent.VK_SPACE)
+				&& !inputManager.isKeyDown(
+				ControlsConfig.getKey(ControlsConfig.FIRE)))
+			this.actionKeysLocked = false;
+		return this.actionKeysLocked;
+	}
+
+	/**
 	 * Returns whether the screen is currently paused.
 	 *
 	 * @return True if paused.
@@ -279,64 +309,64 @@ public class Screen {
 		return this.selectedPauseOption;
 	}
 
-    /**
-     * Opens settings from the pause menu without leaving
-     * or reinitializing the current game.
-     */
-    protected final void openPauseSettings() {
-        int nextScreen = 4;
+	/**
+	 * Opens settings from the pause menu without leaving
+	 * or reinitializing the current game.
+	 */
+	protected final void openPauseSettings() {
+		int nextScreen = 4;
 
-        try {
-            while (nextScreen >= 4 && nextScreen <= 7) {
-                Screen settingsScreen;
+		try {
+			while (nextScreen >= 4 && nextScreen <= 7) {
+				Screen settingsScreen;
 
-                switch (nextScreen) {
-                    case 4:
-                        settingsScreen = new SettingsScreen(
-                                this.width, this.height, this.fps);
-                        break;
+				switch (nextScreen) {
+					case 4:
+						settingsScreen = new SettingsScreen(
+								this.width, this.height, this.fps);
+						break;
 
-                    case 5:
-                        settingsScreen = new AudioControlScreen(
-                                this.width, this.height, this.fps);
-                        break;
+					case 5:
+						settingsScreen = new AudioControlScreen(
+								this.width, this.height, this.fps);
+						break;
 
-                    case 6:
-                        settingsScreen = new ControlsSettingsScreen(
-                                this.width, this.height, this.fps);
-                        break;
+					case 6:
+						settingsScreen = new ControlsSettingsScreen(
+								this.width, this.height, this.fps);
+						break;
 
-                    case 7:
-                        settingsScreen = new GameplaySettingsScreen(
-                                this.width, this.height, this.fps);
-                        break;
+					case 7:
+						settingsScreen = new GameplaySettingsScreen(
+								this.width, this.height, this.fps);
+						break;
 
-                    default:
-                        return;
-                }
+					default:
+						return;
+				}
 
-                settingsScreen.initialize();
-                nextScreen = settingsScreen.run();
-            }
-        } finally {
-            // Ignore keys and clicks held when returning to pause.
-            this.pauseKeyWasDown =
-                    inputManager.isKeyDown(KeyEvent.VK_ESCAPE);
+				settingsScreen.initialize();
+				nextScreen = settingsScreen.run();
+			}
+		} finally {
+			// Ignore keys and clicks held when returning to pause.
+			this.pauseKeyWasDown =
+					inputManager.isKeyDown(KeyEvent.VK_ESCAPE);
 
-            this.pauseSpaceWasDown =
-                    inputManager.isKeyDown(KeyEvent.VK_SPACE);
+			this.pauseSpaceWasDown =
+					inputManager.isKeyDown(KeyEvent.VK_SPACE);
 
-            this.pauseMouseWasDown =
-                    inputManager.isMousePressed();
+			this.pauseMouseWasDown =
+					inputManager.isMousePressed();
 
-            this.lastHoveredPauseOption =
-                    drawManager.getPauseMenuOptionAt(
-                            this, inputManager.getMouseX(),
-                            inputManager.getMouseY());
+			this.lastHoveredPauseOption =
+					drawManager.getPauseMenuOptionAt(
+							this, inputManager.getMouseX(),
+							inputManager.getMouseY());
 
-            this.pauseSelectionCooldown.reset();
-        }
-    }
+			this.pauseSelectionCooldown.reset();
+		}
+	}
 
 	/**
 	 * Opens the "abandon this run?" confirmation, with "No" selected.

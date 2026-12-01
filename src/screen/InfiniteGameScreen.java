@@ -142,59 +142,49 @@ public class InfiniteGameScreen extends Screen {
 
 	protected final void update() {
 		super.update();
-		if (this.recordsService != null) {
-			long now = System.currentTimeMillis();
-			if (this.visibleAchievement == null || now >= this.achievementNoticeUntil) {
-				this.visibleAchievement = this.recordsService.pollNotification();
-				if (this.visibleAchievement != null) {
-					AudioManager.playSFX("audio/sfx/achievement_unlock.wav");
-				}
-				this.achievementNoticeUntil = this.visibleAchievement == null ? 0 : now + 3000;
-			}
-		}
 
 		// Handle ESC toggle only during active gameplay (after inputDelay, before gameOver).
 
-        boolean escapePressed = this.inputDelay.checkFinished()
-                && !this.gameOver
-                && isPauseKeyJustPressed();
+		boolean escapePressed = this.inputDelay.checkFinished()
+				&& !this.gameOver
+				&& isPauseKeyJustPressed();
 
-        int pauseAction = -1;
+		int pauseAction = -1;
 
-        // While the abandon confirmation is open the game stays frozen,
-        // and ESC cancels the confirmation instead of resuming.
-        if (isConfirmingAbandon()) {
-            if (updateAbandonConfirm(escapePressed) == ABANDON_YES) {
-                abandonRun();
-                return;
-            }
-            draw();
-            return;
-        }
+		// While the abandon confirmation is open the game stays frozen,
+		// and ESC cancels the confirmation instead of resuming.
+		if (isConfirmingAbandon()) {
+			if (updateAbandonConfirm(escapePressed) == ABANDON_YES) {
+				abandonRun();
+				return;
+			}
+			draw();
+			return;
+		}
 
-        if (this.paused && !escapePressed) {
-            pauseAction = updatePauseMenu();
-        }
+		if (this.paused && !escapePressed) {
+			pauseAction = updatePauseMenu();
+		}
 
-        // Open settings without leaving the paused game.
-        if (pauseAction == 1) {
-            openPauseSettings();
-            draw();
-            return;
-        }
+		// Open settings without leaving the paused game.
+		if (pauseAction == 1) {
+			openPauseSettings();
+			draw();
+			return;
+		}
 
-        // "Abandon run" asks for confirmation before leaving.
-        if (pauseAction == 2) {
-            openAbandonConfirm();
-        }
+		// "Abandon run" asks for confirmation before leaving.
+		if (pauseAction == 2) {
+			openAbandonConfirm();
+		}
 
-        if (escapePressed || pauseAction == 0) {
+		if (escapePressed || pauseAction == 0) {
 
-            if (escapePressed && isPaused()) {
-                AudioManager.playSFX("audio/sfx/menu_back.wav");
-            }
+			if (escapePressed && isPaused()) {
+				AudioManager.playSFX("audio/sfx/menu_back.wav");
+			}
 
-            togglePause();
+			togglePause();
 			if (this.paused) {
 				GameClock.pause();
 				AudioManager.pauseBGM();
@@ -205,14 +195,29 @@ public class InfiniteGameScreen extends Screen {
 				GameClock.resume();
 				AudioManager.resumeBGM();
 				ScreenShake.reset();
+				if (pauseAction == 0)
+					lockActionKeysUntilReleased();
 			}
 		}
 
-        if (this.paused || pauseAction == 0) {
-            draw();
+		if (this.paused || pauseAction == 0) {
+			draw();
 			return;
 		}
 		ScreenShake.update();
+
+		if (this.recordsService != null) {
+			// After the pause check and on game time, so no unlock sound
+			// plays while paused and the notice survives a pause.
+			long now = GameClock.now();
+			if (this.visibleAchievement == null || now >= this.achievementNoticeUntil) {
+				this.visibleAchievement = this.recordsService.pollNotification();
+				if (this.visibleAchievement != null) {
+					AudioManager.playSFX("audio/sfx/achievement_unlock.wav");
+				}
+				this.achievementNoticeUntil = this.visibleAchievement == null ? 0 : now + 3000;
+			}
+		}
 
 		//update the current lives remaining to the DifficultyAdjustWhilePlaying class
 		DifficultyAdjustWhilePlaying.getInstance().update(this.lives);
@@ -246,6 +251,9 @@ public class InfiniteGameScreen extends Screen {
 	}
 
 	void updatePlayerControls() {
+		// Checked before the early return, so the lock still ends while the
+		// ship is destroyed.
+		boolean actionKeysLocked = areActionKeysLocked();
 		if (this.ship.isDestroyed())
 			return;
 
@@ -262,7 +270,8 @@ public class InfiniteGameScreen extends Screen {
 			this.ship.moveRight();
 		if (moveLeft && !isLeftBorder)
 			this.ship.moveLeft();
-		if (inputManager.isKeyDown(ControlsConfig.getKey(ControlsConfig.FIRE))) {
+		if (!actionKeysLocked
+				&& inputManager.isKeyDown(ControlsConfig.getKey(ControlsConfig.FIRE))) {
 			int fired = this.ship.shoot(this.bullets);
 			this.bulletsShot += fired;
 			// Play the shot sound only when a bullet was actually fired.
