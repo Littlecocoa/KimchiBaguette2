@@ -17,6 +17,7 @@ import java.util.prefs.Preferences;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import vfx.ScreenShake;
 
 class GameplaySettingsScreenTest {
     private static final String DIFFICULTY_KEY = "difficulty";
@@ -25,6 +26,8 @@ class GameplaySettingsScreenTest {
     private final Canvas inputSource = new Canvas();
     private String previousDifficultyPreference;
     private String previousScreenShakePreference;
+    private double previousScreenShakeIntensity;
+    private double previousScreenShakeTrauma;
     private boolean previousMute;
     private GameplaySettingsScreen screen;
 
@@ -33,12 +36,16 @@ class GameplaySettingsScreenTest {
         Preferences preferences = gameplayPreferences();
         previousDifficultyPreference = preferences.get(DIFFICULTY_KEY, null);
         previousScreenShakePreference = preferences.get(SCREEN_SHAKE_KEY, null);
+        previousScreenShakeIntensity = ScreenShake.getIntensity();
+        previousScreenShakeTrauma = ScreenShake.getTrauma();
         previousMute = AudioManager.isMuted();
         AudioManager.setMuted(true);
         releaseInput();
         GameplayConfig.setDifficulty(GameplayConfig.NORMAL);
         GameplayConfig.setScreenShakeIntensity(
                 GameplayConfig.SCREEN_SHAKE_NORMAL);
+        ScreenShake.reset();
+        ScreenShake.setIntensity(GameplayConfig.SCREEN_SHAKE_NORMAL);
         openScreen();
     }
 
@@ -47,6 +54,9 @@ class GameplaySettingsScreenTest {
         releaseInput();
         restorePreference(DIFFICULTY_KEY, previousDifficultyPreference);
         restorePreference(SCREEN_SHAKE_KEY, previousScreenShakePreference);
+        ScreenShake.reset();
+        ScreenShake.add(previousScreenShakeTrauma);
+        ScreenShake.setIntensity(previousScreenShakeIntensity);
         AudioManager.setMuted(previousMute);
     }
 
@@ -66,6 +76,8 @@ class GameplaySettingsScreenTest {
         assertEquals(GameplayConfig.HARD, GameplayConfig.getDifficulty());
         assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
                 GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
+                ScreenShake.getIntensity());
     }
 
     @Test
@@ -84,6 +96,8 @@ class GameplaySettingsScreenTest {
         assertEquals(GameplayConfig.HARD, GameplayConfig.getDifficulty());
         assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
                 GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
+                ScreenShake.getIntensity());
     }
 
     @Test
@@ -175,6 +189,8 @@ class GameplaySettingsScreenTest {
         assertEquals(GameplayConfig.NORMAL, GameplayConfig.getDifficulty());
         assertEquals(GameplayConfig.SCREEN_SHAKE_NORMAL,
                 GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_NORMAL,
+                ScreenShake.getIntensity());
     }
 
     @Test
@@ -220,6 +236,46 @@ class GameplaySettingsScreenTest {
         assertEquals(GameplayConfig.HARD, GameplayConfig.getDifficulty());
         assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
                 GameplayConfig.getScreenShakeIntensity());
+        assertEquals(GameplayConfig.SCREEN_SHAKE_LOW,
+                ScreenShake.getIntensity());
+    }
+
+    @Test
+    void confirmImmediatelyAppliesEveryScreenShakeLevel() {
+        double[] values = {
+                GameplayConfig.SCREEN_SHAKE_OFF,
+                GameplayConfig.SCREEN_SHAKE_LOW,
+                GameplayConfig.SCREEN_SHAKE_NORMAL
+        };
+
+        for (int option = 0; option < values.length; option++) {
+            GameplayConfig.setScreenShakeIntensity(
+                    GameplayConfig.SCREEN_SHAKE_NORMAL);
+            ScreenShake.setIntensity(option == 2
+                    ? GameplayConfig.SCREEN_SHAKE_OFF
+                    : GameplayConfig.SCREEN_SHAKE_NORMAL);
+            openScreen();
+
+            Point screenShakeValue = findOption(3 + option,
+                    GameplayConfig.NORMAL, 2);
+            moveMouse(screenShakeValue);
+            click(screenShakeValue);
+
+            Point confirm = findOption(6, GameplayConfig.NORMAL, option);
+            moveMouse(confirm);
+            click(confirm);
+
+            assertEquals(values[option],
+                    GameplayConfig.getScreenShakeIntensity());
+            assertEquals(values[option], ScreenShake.getIntensity());
+
+            ScreenShake.reset();
+            ScreenShake.add(1.0);
+            if (values[option] == GameplayConfig.SCREEN_SHAKE_OFF) {
+                assertEquals(0, ScreenShake.getOffsetX());
+                assertEquals(0, ScreenShake.getOffsetY());
+            }
+        }
     }
 
     @Test

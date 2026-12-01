@@ -6,6 +6,7 @@ import audio.AudioManager;
 import engine.Cooldown;
 import engine.Core;
 import engine.GameplayConfig;
+import vfx.ScreenShake;
 
 public class GameplaySettingsScreen extends Screen {
     private static final int DIFFICULTY_OPTION = 0;
@@ -189,6 +190,7 @@ public class GameplaySettingsScreen extends Screen {
         GameplayConfig.setDifficulty(selectedDifficulty);
         GameplayConfig.setScreenShakeIntensity(
                 SCREEN_SHAKE_VALUES[selectedScreenShake]);
+        ScreenShake.setIntensity(SCREEN_SHAKE_VALUES[selectedScreenShake]);
         AudioManager.playSFX("audio/sfx/menu_back.wav");
         returnCode = 4;
         isRunning = false;
