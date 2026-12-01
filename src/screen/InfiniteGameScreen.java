@@ -161,8 +161,31 @@ public class InfiniteGameScreen extends Screen {
 
         int pauseAction = -1;
 
+        // While the abandon confirmation is open the game stays frozen,
+        // and ESC cancels the confirmation instead of resuming.
+        if (isConfirmingAbandon()) {
+            if (updateAbandonConfirm(escapePressed) == ABANDON_YES) {
+                abandonRun();
+                return;
+            }
+            draw();
+            return;
+        }
+
         if (this.paused && !escapePressed) {
             pauseAction = updatePauseMenu();
+        }
+
+        // Open settings without leaving the paused game.
+        if (pauseAction == 1) {
+            openPauseSettings();
+            draw();
+            return;
+        }
+
+        // "Abandon run" asks for confirmation before leaving.
+        if (pauseAction == 2) {
+            openAbandonConfirm();
         }
 
         if (escapePressed || pauseAction == 0) {
@@ -485,6 +508,18 @@ public class InfiniteGameScreen extends Screen {
 		int distanceY = Math.abs(centerAY - centerBY);
 
 		return distanceX < maxDistanceX && distanceY < maxDistanceY;
+	}
+
+	/** Leaves the run once the player has confirmed abandoning it. */
+	private void abandonRun() {
+		this.abandoned = true;
+		if (this.recordsService != null && this.runSession != null)
+			this.recordsService.abandonRun(this.runSession.getRunId());
+		if (this.runSession != null)
+			this.runSession.stopActiveSegment(System.nanoTime());
+		GameClock.resume();
+		AudioManager.resumeBGM();
+		this.isRunning = false;
 	}
 
 	public boolean isAbandoned() { return this.abandoned; }

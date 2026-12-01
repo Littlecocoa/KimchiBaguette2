@@ -182,6 +182,7 @@ public final class Core {
 					RunSession runSession = new RunSession(UUID.randomUUID().toString());
 					campaignRewards.startRun(runSession.getRunId());
 					recordsService.startRun(runSession.getRunId());
+					boolean campaignAbandoned = false;
 					do {
 						// One extra live every few levels.
 						boolean bonusLife = gameState.getLevel()
@@ -203,6 +204,12 @@ public final class Core {
 						boolean stageCleared = ((GameScreen) currentScreen).isStageCleared();
 						gameState = ((GameScreen) currentScreen).getGameState();
 
+						if (((GameScreen) currentScreen).isAbandoned()) {
+							LOGGER.info("Campaign run abandoned from the pause menu.");
+							campaignAbandoned = true;
+							break;
+						}
+
 						if (!stageCleared) {
 							LOGGER.info("Stage " + gameState.getLevel()
 									+ " failed. Not advancing.");
@@ -223,10 +230,13 @@ public final class Core {
 					} while (gameState.getLivesRemaining() > 0
 							&& gameState.getLevel() <= CampaignStageData.getTotalStages());
 
-					RunRecord completedRun = runSession.finish(gameState.getScore(),
-							gameState.getShipsDestroyed(), System.currentTimeMillis());
-					if (recordsService.completeRun(completedRun))
-						LOGGER.info("Completed run recorded:\n" + RunRecordFormatter.format(completedRun));
+					// An abandoned run is not recorded as completed.
+					if (!campaignAbandoned) {
+						RunRecord completedRun = runSession.finish(gameState.getScore(),
+								gameState.getShipsDestroyed(), System.currentTimeMillis());
+						if (recordsService.completeRun(completedRun))
+							LOGGER.info("Completed run recorded:\n" + RunRecordFormatter.format(completedRun));
+					}
 
 					LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
 							+ " score screen at " + FPS + " fps, with a score of "
