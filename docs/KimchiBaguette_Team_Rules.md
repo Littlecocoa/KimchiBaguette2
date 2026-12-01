@@ -32,7 +32,7 @@
 | Task / Subtask | Its PR is merged into `main` (CI green, reviewed) |
 | Story | All its tasks are Done **and** a non-author has posted an acceptance result comment |
 | Test issue (`min-test`) | The evidence it asks for is attached or written as a comment |
-| Bug | Fix PR merged **with a test that catches the bug** |
+| Bug | Fix PR merged **with a test that catches the bug**; linked GitHub issue closed (§8) |
 
 ## 3. Branches and commits
 
@@ -78,10 +78,31 @@
 3. **Every test record includes the commit hash** (`git rev-parse --short HEAD`), date, OS and screen size.
 4. **Acceptance tests are run by someone who did not write the code.** Post the result on the Story:
    `description / requirement / expected / pass-fail / date / reason if failed`.
-5. **Every failure becomes a Jira Bug** (repro steps, environment, expected vs. actual, severity, cause, regression test). Severity: `blocker` (crash, cannot play) / `major` (an acceptance criterion fails) / `minor` (cosmetic).
+5. **Every failure is recorded as described in §8.** Severity: `blocker` (crash, cannot play) / `major` (an acceptance criterion fails) / `minor` (cosmetic).
 6. Test count and line coverage must not drop below the baseline (466 tests, 69.1% on 2026-12-01; re-measured after each merge).
 
-## 8. Freeze and release *(proposed dates)*
+## 8. Issue management (bugs and review findings)
+
+**Jira is where we manage the project.** Every problem gets **both** a Jira issue and a GitHub issue, linked to each other, including problems found in PR review that are fixed inside the same PR.
+
+| Where the problem is found | What to do |
+| --- | --- |
+| Testing (unit, integration, acceptance, regression) | Jira Bug + GitHub issue |
+| PR review | Review comment (`[blocker]` / `[suggestion]`) **+** Jira Bug **+** GitHub issue |
+
+**Steps**
+
+1. **Jira first.** Create a Bug in KAN and note its key (e.g. `KAN-80`): repro steps, environment (commit hash, OS, screen size), expected vs. actual, severity.
+2. **GitHub issue.** Title `KAN-80 Short description`, label `bug`, body with the Jira link and repro steps.
+3. **Link back.** Paste the GitHub issue link in the Jira Bug as a comment.
+4. **Fix.**
+   - Found in testing: branch `fix/kan-80-short-name`, PR title `KAN-80 [Fix] Short description`.
+   - Found in review and fixed in the same PR: **add `KAN-80` to that PR's title** next to its own key.
+   - In both cases, the PR body starts with `Closes #<GitHub issue number>`.
+5. **Merge closes both.** GitHub closes the issue (`Closes #n`), and the Jira automation moves `KAN-80` to Done.
+6. Fill in the cause and the regression test name in the Jira Bug before or right after the merge.
+
+## 9. Freeze and release *(proposed dates)*
 
 | When | Rule |
 | --- | --- |
@@ -90,13 +111,13 @@
 | After `v1.0` | Only `blocker` fixes are merged. |
 | **12/7 23:59** | Final team submission. |
 
-## 9. Communication
+## 10. Communication
 
 - Anything that affects **both teams** is announced **in English in both team chats**.
 - Work that crosses teams (e.g. KAN-44) must have **one owner and a due date** in Jira.
 - If you cannot finish an assigned issue, say so in the issue before its due date.
 
-## 10. Open decisions
+## 11. Open decisions
 
 - [ ] Who accepts/rejects the Pause story KAN-15: Team 1 (KAN-67) or Team 2 (T5)
 - [ ] Keep old Sprint 2 issues KAN-47–56 as parents of KAN-63–73, or close them as duplicates
