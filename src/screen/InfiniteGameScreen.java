@@ -145,46 +145,46 @@ public class InfiniteGameScreen extends Screen {
 
 		// Handle ESC toggle only during active gameplay (after inputDelay, before gameOver).
 
-		boolean escapePressed = this.inputDelay.checkFinished()
-				&& !this.gameOver
-				&& isPauseKeyJustPressed();
+        boolean escapePressed = this.inputDelay.checkFinished()
+                && !this.gameOver
+                && isPauseKeyJustPressed();
 
-		int pauseAction = -1;
+        int pauseAction = -1;
 
-		// While the abandon confirmation is open the game stays frozen,
-		// and ESC cancels the confirmation instead of resuming.
-		if (isConfirmingAbandon()) {
-			if (updateAbandonConfirm(escapePressed) == ABANDON_YES) {
-				abandonRun();
-				return;
-			}
-			draw();
-			return;
-		}
+        // While the abandon confirmation is open the game stays frozen,
+        // and ESC cancels the confirmation instead of resuming.
+        if (isConfirmingAbandon()) {
+            if (updateAbandonConfirm(escapePressed) == ABANDON_YES) {
+                abandonRun();
+                return;
+            }
+            draw();
+            return;
+        }
 
-		if (this.paused && !escapePressed) {
-			pauseAction = updatePauseMenu();
-		}
+        if (this.paused && !escapePressed) {
+            pauseAction = updatePauseMenu();
+        }
 
-		// Open settings without leaving the paused game.
-		if (pauseAction == 1) {
-			openPauseSettings();
-			draw();
-			return;
-		}
+        // Open settings without leaving the paused game.
+        if (pauseAction == 1) {
+            openPauseSettings();
+            draw();
+            return;
+        }
 
-		// "Abandon run" asks for confirmation before leaving.
-		if (pauseAction == 2) {
-			openAbandonConfirm();
-		}
+        // "Abandon run" asks for confirmation before leaving.
+        if (pauseAction == 2) {
+            openAbandonConfirm();
+        }
 
-		if (escapePressed || pauseAction == 0) {
+        if (escapePressed || pauseAction == 0) {
 
-			if (escapePressed && isPaused()) {
-				AudioManager.playSFX("audio/sfx/menu_back.wav");
-			}
+            if (escapePressed && isPaused()) {
+                AudioManager.playSFX("audio/sfx/menu_back.wav");
+            }
 
-			togglePause();
+            togglePause();
 			if (this.paused) {
 				GameClock.pause();
 				AudioManager.pauseBGM();
@@ -200,8 +200,8 @@ public class InfiniteGameScreen extends Screen {
 			}
 		}
 
-		if (this.paused || pauseAction == 0) {
-			draw();
+        if (this.paused || pauseAction == 0) {
+            draw();
 			return;
 		}
 		ScreenShake.update();
