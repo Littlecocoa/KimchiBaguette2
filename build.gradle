@@ -139,6 +139,7 @@ def smokeTestClasses = [
     'screen.GameScreenWavesTest',
     'screen.InfiniteGameScreenControlsTest',
     'screen.LevelCompletedEventTest',
+    'screen.PauseMenuRecordsAudioTest',
     'screen.PlayerDamagePathTest',
     'screen.ShipCustomizationAppliedTest',
     'screen.ShipShieldRestrictionTest',
