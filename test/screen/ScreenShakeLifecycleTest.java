@@ -170,7 +170,7 @@ class ScreenShakeLifecycleTest {
         annihilator.arm();
         assertTrue(annihilator.trigger());
         setLongField(annihilator, "phaseStart",
-                System.currentTimeMillis()
+				GameClock.now()
                         - OrbitalAnnihilator.CHARGE_DURATION);
         screen.inputDelay = Core.getCooldown(0);
         ScreenShake.reset();
