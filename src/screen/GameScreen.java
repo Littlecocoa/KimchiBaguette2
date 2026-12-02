@@ -670,6 +670,9 @@ public class GameScreen extends Screen {
 				GameClock.resume();
 				AudioManager.resumeBGM();
 				ScreenShake.reset();
+				if (pauseAction == 0) {
+					lockActionKeysUntilReleased();
+				}
 				if (this.runSession != null) {
 					this.runSession.startActiveSegment(System.nanoTime());
 				}
@@ -688,8 +691,11 @@ public class GameScreen extends Screen {
             ScreenShake.update();
         }
 
+		boolean actionKeysLocked = areActionKeysLocked();
+
 		if (this.recordsService != null) {
-			long now = System.currentTimeMillis();
+			// Game time, so a notice shown before a pause is still shown after it.
+			long now = GameClock.now();
 			if (this.visibleAchievement == null || now >= this.achievementNoticeUntil) {
 				this.visibleAchievement = this.recordsService.pollNotification();
 				if (this.visibleAchievement != null) {
@@ -735,7 +741,7 @@ public class GameScreen extends Screen {
                 }
 
 				// Normal shooting using configured controls.
-				if (inputManager.isKeyDown(
+				if (!actionKeysLocked && inputManager.isKeyDown(
 						ControlsConfig.getKey(ControlsConfig.FIRE))) {
 					if (!this.annihilator.isCharging()) {
 						int fired = this.ship.shoot(this.bullets);

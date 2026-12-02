@@ -76,6 +76,11 @@ public class Screen {
 	private boolean pauseMouseWasDown;
 	/** Navigation cooldown independent of the gameplay clock. */
 	private Cooldown pauseSelectionCooldown;
+	/**
+	 * True after "Resume" was picked in the pause menu, until SPACE and the
+	 * fire key are both released, so the key that picked Resume cannot fire.
+	 */
+	private boolean actionKeysLocked;
 
 	/** No answer yet on the abandon confirmation. */
 	protected static final int ABANDON_NONE = -1;
@@ -261,6 +266,31 @@ public class Screen {
 			this.pauseMouseWasDown =
 					inputManager.isMousePressed();
 		}
+	}
+
+	/**
+	 * Locks SPACE and the fire key until the player releases them. Called when
+	 * the game resumes from the pause menu, because the key that picked
+	 * "Resume" is usually SPACE, which is also the default fire key.
+	 */
+	protected final void lockActionKeysUntilReleased() {
+		this.actionKeysLocked = true;
+	}
+
+	/**
+	 * Checks whether the action keys are still locked after a resume. The lock
+	 * ends on the first frame where SPACE and the fire key are both up. Call it
+	 * once per gameplay frame.
+	 *
+	 * @return True while the key that picked "Resume" is still held.
+	 */
+	protected final boolean areActionKeysLocked() {
+		if (this.actionKeysLocked
+				&& !inputManager.isKeyDown(KeyEvent.VK_SPACE)
+				&& !inputManager.isKeyDown(
+				ControlsConfig.getKey(ControlsConfig.FIRE)))
+			this.actionKeysLocked = false;
+		return this.actionKeysLocked;
 	}
 
 	/**

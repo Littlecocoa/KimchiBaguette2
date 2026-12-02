@@ -142,16 +142,6 @@ public class InfiniteGameScreen extends Screen {
 
 	protected final void update() {
 		super.update();
-		if (this.recordsService != null) {
-			long now = System.currentTimeMillis();
-			if (this.visibleAchievement == null || now >= this.achievementNoticeUntil) {
-				this.visibleAchievement = this.recordsService.pollNotification();
-				if (this.visibleAchievement != null) {
-					AudioManager.playSFX("audio/sfx/achievement_unlock.wav");
-				}
-				this.achievementNoticeUntil = this.visibleAchievement == null ? 0 : now + 3000;
-			}
-		}
 
 		// Handle ESC toggle only during active gameplay (after inputDelay, before gameOver).
 
@@ -205,6 +195,8 @@ public class InfiniteGameScreen extends Screen {
 				GameClock.resume();
 				AudioManager.resumeBGM();
 				ScreenShake.reset();
+				if (pauseAction == 0)
+					lockActionKeysUntilReleased();
 			}
 		}
 
@@ -213,6 +205,19 @@ public class InfiniteGameScreen extends Screen {
 			return;
 		}
 		ScreenShake.update();
+
+		if (this.recordsService != null) {
+			// After the pause check and on game time, so no unlock sound
+			// plays while paused and the notice survives a pause.
+			long now = GameClock.now();
+			if (this.visibleAchievement == null || now >= this.achievementNoticeUntil) {
+				this.visibleAchievement = this.recordsService.pollNotification();
+				if (this.visibleAchievement != null) {
+					AudioManager.playSFX("audio/sfx/achievement_unlock.wav");
+				}
+				this.achievementNoticeUntil = this.visibleAchievement == null ? 0 : now + 3000;
+			}
+		}
 
 		//update the current lives remaining to the DifficultyAdjustWhilePlaying class
 		DifficultyAdjustWhilePlaying.getInstance().update(this.lives);
@@ -246,6 +251,9 @@ public class InfiniteGameScreen extends Screen {
 	}
 
 	void updatePlayerControls() {
+		// Checked before the early return, so the lock still ends while the
+		// ship is destroyed.
+		boolean actionKeysLocked = areActionKeysLocked();
 		if (this.ship.isDestroyed())
 			return;
 
@@ -262,7 +270,8 @@ public class InfiniteGameScreen extends Screen {
 			this.ship.moveRight();
 		if (moveLeft && !isLeftBorder)
 			this.ship.moveLeft();
-		if (inputManager.isKeyDown(ControlsConfig.getKey(ControlsConfig.FIRE))) {
+		if (!actionKeysLocked
+				&& inputManager.isKeyDown(ControlsConfig.getKey(ControlsConfig.FIRE))) {
 			int fired = this.ship.shoot(this.bullets);
 			this.bulletsShot += fired;
 			// Play the shot sound only when a bullet was actually fired.
