@@ -116,6 +116,7 @@ def smokeTestClasses = [
     'engine.CoreDifficultySettingsTest',
     'engine.DisplayConfigTest',
     'engine.IntegerScaleTest',
+    'engine.ShakeLetterboxTest',
     'entity.BossDefeatTest',
     'entity.BossPhaseTest',
     'entity.BulletOwnershipTest',

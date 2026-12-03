@@ -15,6 +15,7 @@ import java.awt.GraphicsConfiguration;
 import java.awt.Image;
 import java.awt.image.BufferStrategy;
 import java.awt.image.BufferedImage;
+import java.awt.image.ImageObserver;
 import java.awt.image.VolatileImage;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -1868,10 +1869,53 @@ public final class DrawManager {
         int originX = marginX + shakeX * imageWidth / logicalWidth;
         int originY = marginY + shakeY * imageHeight / logicalHeight;
 
-        // Clipped so that a shake offset cannot smear over the edge.
+        drawShakenImage(drawGraphics, source, areaWidth, areaHeight, marginX,
+                marginY, imageWidth, imageHeight, originX, originY, filling,
+                target);
+    }
+
+    /**
+     * Paints the letterbox black and draws the game image shifted by the
+     * shake. The image is clipped to where it sits when it is still, so a
+     * shake moves the picture inside its own box and never into the black
+     * bars around it.
+     *
+     * @param drawGraphics
+     *                     Graphics of the surface being presented.
+     * @param source
+     *                     Game image to draw.
+     * @param areaWidth
+     *                     Width of the whole surface.
+     * @param areaHeight
+     *                     Height of the whole surface.
+     * @param marginX
+     *                     Left edge of the image when it is still.
+     * @param marginY
+     *                     Top edge of the image when it is still.
+     * @param imageWidth
+     *                     Width the image is drawn at.
+     * @param imageHeight
+     *                     Height the image is drawn at.
+     * @param originX
+     *                     Left edge of the image this frame, shake included.
+     * @param originY
+     *                     Top edge of the image this frame, shake included.
+     * @param filling
+     *                     Whether the image is scaled down to fill the screen.
+     * @param observer
+     *                     Observer for the image.
+     */
+    static void drawShakenImage(final Graphics drawGraphics,
+            final Image source, final int areaWidth, final int areaHeight,
+            final int marginX, final int marginY, final int imageWidth,
+            final int imageHeight, final int originX, final int originY,
+            final boolean filling, final ImageObserver observer) {
         drawGraphics.setClip(0, 0, areaWidth, areaHeight);
         drawGraphics.setColor(Color.BLACK);
         drawGraphics.fillRect(0, 0, areaWidth, areaHeight);
+        // The bars stay black: a shake offset may not carry the image over
+        // the edge of its own box, only move the picture within it.
+        drawGraphics.clipRect(marginX, marginY, imageWidth, imageHeight);
 
         if (drawGraphics instanceof Graphics2D)
             // Nearest neighbour for a whole-number scale, where anything else
@@ -1886,7 +1930,7 @@ public final class DrawManager {
                                     .VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
         drawGraphics.drawImage(source, originX, originY, imageWidth,
-                imageHeight, target);
+                imageHeight, observer);
     }
 
     /**
