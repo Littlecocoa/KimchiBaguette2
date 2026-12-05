@@ -163,7 +163,7 @@ class PauseStateTest {
 		screen.inputDelay = Core.getCooldown(0);
 
 		setKey(KeyEvent.VK_ESCAPE, true);
-		for (int i = 0; i < 5; i++)
+		for (int i = 0; i < 4; i++)
 			screen.update();
 		setKey(KeyEvent.VK_ESCAPE, false);
 
