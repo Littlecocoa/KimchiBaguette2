@@ -174,7 +174,36 @@ class GameplaySettingsScreenTest {
 
         tap(KeyEvent.VK_DOWN);
 
+        // Down moves from the highlighted (hovered) Confirm row and wraps
+        // to Difficulty (KAN-76).
+        assertEquals(0, selectedOption());
+        assertEquals(-1, lastHoveredOption());
+    }
+
+    @Test
+    void horizontalKeyChangesTheHoveredRowNotTheKeyboardRow() {
+        Point lowScreenShake = findOption(4, GameplayConfig.NORMAL, 2);
+        moveMouse(lowScreenShake);
+        assertEquals(4, lastHoveredOption());
+        assertEquals(0, selectedOption());
+
+        tap(KeyEvent.VK_LEFT);
+
         assertEquals(1, selectedOption());
+        assertEquals(GameplayConfig.NORMAL, selectedDifficulty());
+        assertEquals(1, selectedScreenShake());
+        assertEquals(-1, lastHoveredOption());
+    }
+
+    @Test
+    void verticalKeyMovesFromTheHoveredRow() {
+        Point lowScreenShake = findOption(4, GameplayConfig.NORMAL, 2);
+        moveMouse(lowScreenShake);
+        assertEquals(0, selectedOption());
+
+        tap(KeyEvent.VK_DOWN);
+
+        assertEquals(2, selectedOption());
         assertEquals(-1, lastHoveredOption());
     }
 

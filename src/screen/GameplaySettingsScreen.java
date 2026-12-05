@@ -102,6 +102,7 @@ public class GameplaySettingsScreen extends Screen {
 
         if (inputManager.isKeyDown(KeyEvent.VK_UP)
                 || inputManager.isKeyDown(KeyEvent.VK_W)) {
+            syncSelectionWithHover();
             clearMouseHover();
             selectedOption = (selectedOption - 1 + OPTION_COUNT)
                     % OPTION_COUNT;
@@ -109,6 +110,7 @@ public class GameplaySettingsScreen extends Screen {
             AudioManager.playSFX("audio/sfx/menu_move.wav");
         } else if (inputManager.isKeyDown(KeyEvent.VK_DOWN)
                 || inputManager.isKeyDown(KeyEvent.VK_S)) {
+            syncSelectionWithHover();
             clearMouseHover();
             selectedOption = (selectedOption + 1) % OPTION_COUNT;
             selectionCooldown.reset();
@@ -139,6 +141,7 @@ public class GameplaySettingsScreen extends Screen {
     }
 
     private void changeSelectedValueIfPossible(final int amount) {
+        syncSelectionWithHover();
         clearMouseHover();
         if (selectedOption == CONFIRM_OPTION) {
             selectionCooldown.reset();
@@ -148,6 +151,17 @@ public class GameplaySettingsScreen extends Screen {
         changeSelectedValue(amount);
         selectionCooldown.reset();
         AudioManager.playSFX("audio/sfx/menu_move.wav");
+    }
+
+    /**
+     * Moves the keyboard selection to the row under the mouse, if any, so a
+     * key acts on the row the player sees highlighted (KAN-76).
+     */
+    private void syncSelectionWithHover() {
+        int hoveredRow = getNavigationOption(lastHoveredOption);
+        if (hoveredRow != -1) {
+            selectedOption = hoveredRow;
+        }
     }
 
     private void clearMouseHover() {
