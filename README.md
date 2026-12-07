@@ -19,7 +19,7 @@ We treated the **process** as part of the deliverable: requirements → Jira →
 
 | | |
 | --- | --- |
-| **73** Jira issues, all done | **35** merged PRs, every one linked to a `KAN` key |
+| **73** Jira issues up to `v1.0`, all done | **35** merged PRs, every one linked to a `KAN` key |
 | **25 / 35** PRs with review or discussion comments (21 with a formal GitHub review) | **111** CI runs (Ubuntu + Windows, Java 17), `main` never red |
 | **517** JUnit tests, 0 failures · line coverage 72.5%, branch 64.9%¹ | **2** bugs found in testing, both fixed and re-tested · **3** sprints |
 | **3.9 h** median PR open → merge (midterm project: 4.5 h) | **1.38×** test vs. product lines added (+3,816 / +2,769, Sprint 0 → `v1.0`) |
